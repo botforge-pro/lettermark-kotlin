@@ -4,9 +4,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    ignore:
-      - dependency-name: "dev.detekt*"
-        versions: ["2.0.0-alpha.7"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
