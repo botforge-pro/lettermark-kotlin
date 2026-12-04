@@ -12,11 +12,9 @@ public fun initials(name: String): String {
     val normalized = Normalizer.normalize(name, Normalizer.Form.NFC)
 
     val units = mutableListOf<String>()
-    val syllables = wordsOf(normalized).asSequence().mapNotNull(::firstSyllableOf).iterator()
-    while (syllables.hasNext() && units.size < 2) {
-        val unit = syllables.next()
+    for (unit in wordsOf(normalized).asSequence().mapNotNull(::firstSyllableOf)) {
         units.add(upperKeepingLength(unit))
-        if (writesAsOneSyllableWhole(unit)) break
+        if (units.size == 2 || writesAsOneSyllableWhole(unit)) break
     }
     if (units.isEmpty()) {
         return Normalizer.normalize(firstDrawableCluster(normalized), Normalizer.Form.NFC)

@@ -123,7 +123,7 @@ internal object Graphemes {
             return linksConsonant || joinsPictograph || pairsRegionalIndicator
         }
 
-        private fun isControl(lineClass: Int): Boolean = lineClass == CR || lineClass == LF || lineClass == CONTROL
+        private fun isControl(breakClass: Int): Boolean = breakClass == CR || breakClass == LF || breakClass == CONTROL
 
         private fun joinsHangul(
             beforeClass: Int,
