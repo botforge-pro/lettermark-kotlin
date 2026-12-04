@@ -12,10 +12,11 @@ public fun initials(name: String): String {
     val normalized = Normalizer.normalize(name, Normalizer.Form.NFC)
 
     val units = mutableListOf<String>()
-    for (word in wordsOf(normalized)) {
-        val unit = firstSyllableOf(word) ?: continue
+    val syllables = wordsOf(normalized).asSequence().mapNotNull(::firstSyllableOf).iterator()
+    while (syllables.hasNext() && units.size < 2) {
+        val unit = syllables.next()
         units.add(upperKeepingLength(unit))
-        if (units.size == 2 || writesAsOneSyllableWhole(unit)) break
+        if (writesAsOneSyllableWhole(unit)) break
     }
     if (units.isEmpty()) {
         return Normalizer.normalize(firstDrawableCluster(normalized), Normalizer.Form.NFC)
@@ -73,12 +74,6 @@ private fun wordsOf(name: String): List<String> {
     return out
 }
 
-private fun isWordBreak(code: Int): Boolean =
-    when (code) {
-        0x0085, 0x00A0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000 -> true
-        else -> code in 0x0009..0x000D || code == 0x0020 || code in 0x2000..0x200A
-    }
-
 private fun firstSyllableOf(word: String): String? {
     val clusters = clustersOf(word)
     for ((index, cluster) in clusters.withIndex()) {
@@ -102,53 +97,11 @@ private fun grownIntoASyllable(
     return unit
 }
 
-private fun isPrefixVowel(unit: String): Boolean {
-    if (unit.codePointCount(0, unit.length) != 1) return false
-    val code = unit.codePointAt(0)
-    return code in 0x0E40..0x0E44 || code in 0x0EC0..0x0EC4
-}
-
-private fun isVirama(code: Int): Boolean =
-    when (code) {
-        0x094D, 0x09CD, 0x0A4D, 0x0ACD, 0x0B4D, 0x0BCD, 0x0C4D, 0x0CCD,
-        0x0D4D, 0x0DCA, 0x0F84, 0x1039, 0x17D2,
-        -> true
-        else -> false
-    }
-
-private fun opensAUnit(code: Int): Boolean =
-    when (Character.getType(code).toByte()) {
-        Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER,
-        Character.OTHER_LETTER, Character.DECIMAL_DIGIT_NUMBER,
-        -> true
-        else -> false
-    }
-
-private fun writesAsOneSyllableWhole(unit: String): Boolean =
-    when (unit.codePointAt(0)) {
-        in 0x0600..0x06FF, in 0x0700..0x074F, in 0x0750..0x077F, in 0x07C0..0x07FF,
-        in 0x0860..0x086F, in 0x08A0..0x08FF, in 0xFB50..0xFDFF, in 0xFE70..0xFEFF,
-        in 0x1E900..0x1E95F,
-        in 0x1100..0x11FF, in 0x3130..0x318F, in 0xA960..0xA97F, in 0xAC00..0xD7FF,
-        in 0xFFA0..0xFFDC,
-        in 0x2E80..0x2EFF, in 0x3400..0x4DBF, in 0x4E00..0x9FFF, in 0xF900..0xFAFF,
-        in 0x20000..0x3134F,
-        in 0x3040..0x30FF, in 0x31F0..0x31FF, in 0xFF66..0xFF9F,
-        in 0x1800..0x18AF,
-        -> true
-        else -> false
-    }
-
 private fun upperKeepingLength(unit: String): String {
-    if (isGeorgianMkhedruli(unit.codePointAt(0))) return unit
     val uppercased = unit.uppercase()
-    if (uppercased.codePointCount(0, uppercased.length) > unit.codePointCount(0, unit.length)) {
-        return unit
-    }
-    return uppercased
+    val keepsLength = uppercased.codePointCount(0, uppercased.length) <= unit.codePointCount(0, unit.length)
+    return if (isGeorgianMkhedruli(unit.codePointAt(0)) || !keepsLength) unit else uppercased
 }
-
-private fun isGeorgianMkhedruli(code: Int): Boolean = code in 0x10D0..0x10FF
 
 private fun firstDrawableCluster(name: String): String {
     for (cluster in clustersOf(name)) {
@@ -158,15 +111,6 @@ private fun firstDrawableCluster(name: String): String {
     }
     return ""
 }
-
-private fun isMarkOrControl(code: Int): Boolean =
-    when (Character.getType(code).toByte()) {
-        Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK,
-        Character.CONTROL, Character.FORMAT, Character.SURROGATE, Character.PRIVATE_USE,
-        Character.UNASSIGNED,
-        -> true
-        else -> false
-    }
 
 private fun clustersOf(text: String): List<String> = Graphemes.clusters(text)
 

@@ -43,8 +43,11 @@ class GraphemeConformanceTest {
 
     private fun parse(line: String): ConformanceCase? {
         val body = line.substringBefore('#').trim()
-        if (body.isEmpty()) return null
+        val clusters = clustersIn(body)
+        return if (clusters.isEmpty()) null else ConformanceCase(body, clusters.joinToString(""), clusters)
+    }
 
+    private fun clustersIn(body: String): List<String> {
         val clusters = mutableListOf<String>()
         val current = StringBuilder()
         for (token in body.split(' ').filter { it.isNotEmpty() }) {
@@ -59,8 +62,7 @@ class GraphemeConformanceTest {
                 else -> current.appendCodePoint(token.toInt(16))
             }
         }
-        if (clusters.isEmpty()) return null
-        return ConformanceCase(line.substringBefore('#').trim(), clusters.joinToString(""), clusters)
+        return clusters
     }
 
     private data class ConformanceCase(

@@ -1,0 +1,11 @@
+potential-bugs:
+  UnsafeCallOnNullableType:
+    active: true
+
+style:
+  ForbiddenAnnotation:
+    active: true
+    annotations:
+      - 'Suppress'
+  UnusedImport:
+    active: true

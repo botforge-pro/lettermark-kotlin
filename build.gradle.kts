@@ -9,6 +9,7 @@ plugins {
     `java-library`
     id("com.vanniktech.maven.publish") version "0.37.0"
     id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+    id("dev.detekt") version "2.0.0-alpha.6"
     id("org.jetbrains.dokka") version "2.3.0"
 }
 
@@ -36,6 +37,11 @@ tasks.test {
 
 kotlin {
     jvmToolchain(17)
+}
+
+detekt {
+    config.setFrom("$rootDir/config/detekt/detekt.yml")
+    buildUponDefaultConfig = true
 }
 
 dokka {

@@ -21,6 +21,9 @@ internal object Graphemes {
     const val INCB_CONSONANT = 0x40
     const val INCB_EXTEND = 0x80
 
+    private const val CLASS_MASK = 0x0F
+    private const val EXPECTED_RANGES = 2048
+
     private val starts: IntArray
     private val ends: IntArray
     private val values: IntArray
@@ -34,36 +37,19 @@ internal object Graphemes {
                 "the grapheme table is not on the classpath; run `make unicode-sync`"
             }.use { it.readBytes() }
 
-        var cursor = bytes.indexOf('\n'.code.toByte())
-        unicodeVersion = String(bytes, 0, cursor, Charsets.US_ASCII)
-        cursor++
+        val reader = TableReader(bytes)
+        unicodeVersion = reader.headerLine()
 
-        val startList = ArrayList<Int>(2048)
-        val endList = ArrayList<Int>(2048)
-        val valueList = ArrayList<Int>(2048)
+        val startList = ArrayList<Int>(EXPECTED_RANGES)
+        val endList = ArrayList<Int>(EXPECTED_RANGES)
+        val valueList = ArrayList<Int>(EXPECTED_RANGES)
         var previousEnd = -1
-        while (cursor < bytes.size) {
-            var gap = 0
-            var shift = 0
-            while (true) {
-                val byte = bytes[cursor++].toInt()
-                gap = gap or ((byte and 0x7F) shl shift)
-                if (byte and 0x80 == 0) break
-                shift += 7
-            }
-            var span = 0
-            shift = 0
-            while (true) {
-                val byte = bytes[cursor++].toInt()
-                span = span or ((byte and 0x7F) shl shift)
-                if (byte and 0x80 == 0) break
-                shift += 7
-            }
-            val start = previousEnd + 1 + gap
-            val end = start + span
+        while (reader.hasMore()) {
+            val start = previousEnd + 1 + reader.varint()
+            val end = start + reader.varint()
             startList.add(start)
             endList.add(end)
-            valueList.add(bytes[cursor++].toInt() and 0xFF)
+            valueList.add(reader.byte())
             previousEnd = end
         }
         starts = startList.toIntArray()
@@ -115,41 +101,44 @@ internal object Graphemes {
         private var linker = false
 
         fun breaksBefore(code: Int): Boolean {
-            val before = previous
             val now = propertiesOf(code)
-            val beforeClass = before and 0x0F
-            val nowClass = now and 0x0F
-
-            if (beforeClass == CR && nowClass == LF) return false
-            if (beforeClass == CR || beforeClass == LF || beforeClass == CONTROL) return true
-            if (nowClass == CR || nowClass == LF || nowClass == CONTROL) return true
-
-            if (beforeClass == HANGUL_L &&
-                (nowClass == HANGUL_L || nowClass == HANGUL_V || nowClass == HANGUL_LV || nowClass == HANGUL_LVT)
-            ) {
-                return false
+            val beforeClass = previous and CLASS_MASK
+            val nowClass = now and CLASS_MASK
+            return when {
+                beforeClass == CR && nowClass == LF -> false
+                isControl(beforeClass) || isControl(nowClass) -> true
+                joinsHangul(beforeClass, nowClass) -> false
+                nowClass in EXTENDING || beforeClass == PREPEND -> false
+                else -> !continuesSequence(now, nowClass)
             }
-            if ((beforeClass == HANGUL_LV || beforeClass == HANGUL_V) &&
-                (nowClass == HANGUL_V || nowClass == HANGUL_T)
-            ) {
-                return false
-            }
-            if ((beforeClass == HANGUL_LVT || beforeClass == HANGUL_T) && nowClass == HANGUL_T) return false
-
-            if (nowClass == EXTEND || nowClass == ZWJ) return false
-            if (nowClass == SPACING_MARK) return false
-            if (beforeClass == PREPEND) return false
-
-            if (consonant && linker && now and INCB_CONSONANT != 0) return false
-            if (pictographic == AFTER_ZWJ && now and EXT_PICT != 0) return false
-            if (nowClass == REGIONAL_INDICATOR && regionalIndicators % 2 == 1) return false
-
-            return true
         }
+
+        private fun continuesSequence(
+            now: Int,
+            nowClass: Int,
+        ): Boolean {
+            val linksConsonant = consonant && linker && now and INCB_CONSONANT != 0
+            val joinsPictograph = pictographic == AFTER_ZWJ && now and EXT_PICT != 0
+            val pairsRegionalIndicator = nowClass == REGIONAL_INDICATOR && regionalIndicators % 2 == 1
+            return linksConsonant || joinsPictograph || pairsRegionalIndicator
+        }
+
+        private fun isControl(lineClass: Int): Boolean = lineClass == CR || lineClass == LF || lineClass == CONTROL
+
+        private fun joinsHangul(
+            beforeClass: Int,
+            nowClass: Int,
+        ): Boolean =
+            when (beforeClass) {
+                HANGUL_L -> nowClass in AFTER_HANGUL_L
+                HANGUL_LV, HANGUL_V -> nowClass == HANGUL_V || nowClass == HANGUL_T
+                HANGUL_LVT, HANGUL_T -> nowClass == HANGUL_T
+                else -> false
+            }
 
         fun accept(code: Int) {
             val now = propertiesOf(code)
-            val nowClass = now and 0x0F
+            val nowClass = now and CLASS_MASK
 
             regionalIndicators = if (nowClass == REGIONAL_INDICATOR) regionalIndicators + 1 else 0
 
@@ -181,6 +170,42 @@ internal object Graphemes {
             const val NONE = 0
             const val AFTER_PICTOGRAPH = 1
             const val AFTER_ZWJ = 2
+            val AFTER_HANGUL_L = intArrayOf(HANGUL_L, HANGUL_V, HANGUL_LV, HANGUL_LVT)
+            val EXTENDING = intArrayOf(EXTEND, ZWJ, SPACING_MARK)
         }
+    }
+}
+
+private class TableReader(
+    private val bytes: ByteArray,
+) {
+    private var cursor = 0
+
+    fun headerLine(): String {
+        val end = bytes.indexOf('\n'.code.toByte())
+        cursor = end + 1
+        return String(bytes, 0, end, Charsets.US_ASCII)
+    }
+
+    fun hasMore(): Boolean = cursor < bytes.size
+
+    fun byte(): Int = bytes[cursor++].toInt() and BYTE_MASK
+
+    fun varint(): Int {
+        var value = 0
+        var shift = 0
+        do {
+            val byte = byte()
+            value = value or ((byte and VARINT_PAYLOAD) shl shift)
+            shift += VARINT_PAYLOAD_BITS
+        } while (byte and VARINT_CONTINUES != 0)
+        return value
+    }
+
+    private companion object {
+        const val BYTE_MASK = 0xFF
+        const val VARINT_PAYLOAD = 0x7F
+        const val VARINT_CONTINUES = 0x80
+        const val VARINT_PAYLOAD_BITS = 7
     }
 }

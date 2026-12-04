@@ -8,6 +8,7 @@ import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestFactory
 import org.junit.jupiter.api.assertThrows
+import java.util.Locale
 
 @Serializable
 data class Corpus(
@@ -89,5 +90,5 @@ class CorpusTest {
         text
             .codePoints()
             .toArray()
-            .joinToString(" ") { "%04X".format(it) }
+            .joinToString(" ") { "%04X".format(Locale.ROOT, it) }
 }
