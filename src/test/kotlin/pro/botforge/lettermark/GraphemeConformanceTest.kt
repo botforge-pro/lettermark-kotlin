@@ -58,8 +58,14 @@ class GraphemeConformanceTest {
                         current.setLength(0)
                     }
                 }
-                "×" -> Unit
-                else -> current.appendCodePoint(token.toInt(16))
+
+                "×" -> {
+                    Unit
+                }
+
+                else -> {
+                    current.appendCodePoint(token.toInt(16))
+                }
             }
         }
         return clusters

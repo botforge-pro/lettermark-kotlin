@@ -3,6 +3,7 @@ package pro.botforge.lettermark
 import com.charleskorn.kaml.Yaml
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
@@ -40,7 +41,7 @@ class CorpusTest {
                 "the corpus is the contract and it is not on the classpath"
             }
         val text = stream.use { it.readBytes().decodeToString() }
-        Yaml.default.decodeFromString(Corpus.serializer(), text)
+        Yaml.default.decodeFromString(serializer<Corpus>(), text)
     }
 
     @TestFactory

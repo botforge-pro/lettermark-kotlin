@@ -155,8 +155,15 @@ internal object Graphemes {
                     consonant = true
                     linker = false
                 }
-                consonant && now and INCB_LINKER != 0 -> linker = true
-                consonant && now and INCB_EXTEND != 0 -> Unit
+
+                consonant && now and INCB_LINKER != 0 -> {
+                    linker = true
+                }
+
+                consonant && now and INCB_EXTEND != 0 -> {
+                    Unit
+                }
+
                 else -> {
                     consonant = false
                     linker = false

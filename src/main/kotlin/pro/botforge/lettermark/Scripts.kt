@@ -89,6 +89,7 @@ internal fun isWordBreak(code: Int): Boolean =
         NARROW_NO_BREAK_SPACE, MEDIUM_MATHEMATICAL_SPACE, IDEOGRAPHIC_SPACE,
         in TAB..CARRIAGE_RETURN, in EN_QUAD..HAIR_SPACE,
         -> true
+
         else -> false
     }
 
@@ -105,6 +106,7 @@ internal fun isVirama(code: Int): Boolean =
         TELUGU_VIRAMA, KANNADA_VIRAMA, MALAYALAM_VIRAMA, SINHALA_VIRAMA, TIBETAN_VIRAMA, MYANMAR_VIRAMA,
         KHMER_VIRAMA,
         -> true
+
         else -> false
     }
 
@@ -113,6 +115,7 @@ internal fun opensAUnit(code: Int): Boolean =
         Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER,
         Character.OTHER_LETTER, Character.DECIMAL_DIGIT_NUMBER,
         -> true
+
         else -> false
     }
 
@@ -139,6 +142,7 @@ internal fun writesAsOneSyllableWhole(unit: String): Boolean =
         in HALFWIDTH_KATAKANA_FIRST..HALFWIDTH_KATAKANA_LAST,
         in MONGOLIAN_FIRST..MONGOLIAN_LAST,
         -> true
+
         else -> false
     }
 
@@ -150,5 +154,6 @@ internal fun isMarkOrControl(code: Int): Boolean =
         Character.CONTROL, Character.FORMAT, Character.SURROGATE, Character.PRIVATE_USE,
         Character.UNASSIGNED,
         -> true
+
         else -> false
     }
